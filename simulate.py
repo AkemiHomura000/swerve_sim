@@ -35,11 +35,14 @@ def simulate(chassis_command):
     x_list, y_list, theta_list = [], [], []
     speed_lf_list, speed_lr_list, speed_rf_list, speed_rr_list = [], [], [], []
     angle_lf_list, angle_lr_list, angle_rf_list, angle_rr_list = [], [], [], []
+    icr_x_list, icr_y_list = [], []
     states = []
 
     x = 0.0
     y = 0.0
     theta = 0.0
+
+    eps = 1e-9  # 防止除零
 
     for t in ts:
         vx_world, vy_world, wz = chassis_command(t)
@@ -49,7 +52,19 @@ def simulate(chassis_command):
         vx_body = cos_t * vx_world + sin_t * vy_world
         vy_body = -sin_t * vx_world + cos_t * vy_world
 
+        # 计算车体坐标系下的瞬心 ICR
+        if abs(wz) < eps:
+            icr_x = np.inf
+            icr_y = np.inf
+        else:
+            icr_x = -vy_body / wz
+            icr_y = vx_body / wz
+
         result = swerve.calc(vx_body, vy_body, wz, yaw_lf, yaw_lr, yaw_rf, yaw_rr)
+
+        # 将瞬心添加到单步结果中
+        result["icr_x"] = icr_x
+        result["icr_y"] = icr_y
 
         # 简化：当前舵角直接更新为目标舵角
         yaw_lf = result["angle_lf"]
@@ -75,6 +90,9 @@ def simulate(chassis_command):
         angle_rf_list.append(result["angle_rf"])
         angle_rr_list.append(result["angle_rr"])
 
+        icr_x_list.append(icr_x)
+        icr_y_list.append(icr_y)
+
         states.append(result)
 
         x += vx_world * dt
@@ -97,5 +115,7 @@ def simulate(chassis_command):
         "angle_lr": np.array(angle_lr_list),
         "angle_rf": np.array(angle_rf_list),
         "angle_rr": np.array(angle_rr_list),
+        "icr_x": np.array(icr_x_list),
+        "icr_y": np.array(icr_y_list),
         "states": states,
     }

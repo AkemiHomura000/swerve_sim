@@ -11,15 +11,49 @@ def chassis_command(t: float):
     定义一段随时间变化的底盘速度指令
     你可以按需要修改
     """
-    vx = 2.0* math.sin(0.2*t)     # 前进速度
-    vy = 2.0 * math.cos(0.2*t)         # 左移速度
-    wz = 3.0             # 角速度
+    vx = 1.0* math.sin(0.1*t)     # 前进速度
+    vy = 1.0 * math.cos(0.1*t)         # 左移速度
+    wz = 3.0           # 角速度
     return vx, vy, wz
 
+def plot_icr_world_from_body(result):
+    x = result["x"]
+    y = result["y"]
+    theta = result["theta"]
 
+    icr_x_body = result["icr_x"]
+    icr_y_body = result["icr_y"]
+
+    icr_x_world = []
+    icr_y_world = []
+
+    for i in range(len(x)):
+        if not np.isfinite(icr_x_body[i]) or not np.isfinite(icr_y_body[i]):
+            icr_x_world.append(np.inf)
+            icr_y_world.append(np.inf)
+            continue
+
+        cos_t = np.cos(theta[i])
+        sin_t = np.sin(theta[i])
+
+        ix = x[i] + cos_t * icr_x_body[i] - sin_t * icr_y_body[i]
+        iy = y[i] + sin_t * icr_x_body[i] + cos_t * icr_y_body[i]
+
+        icr_x_world.append(ix)
+        icr_y_world.append(iy)
+
+    icr_x_world = np.array(icr_x_world)
+    icr_y_world = np.array(icr_y_world)
+
+    # 过滤无穷
+    mask = np.isfinite(icr_x_world) & np.isfinite(icr_y_world)
+
+    return icr_x_world, icr_y_world, mask
+    
 def main():
     data = simulate(chassis_command)
     ts = data["t"]
+    icr_x_world, icr_y_world, icr_mask = plot_icr_world_from_body(data)
 
     save_animation = False
     output_path = "/home/rm/Desktop/swerve_sim/output/swerve.mp4"
@@ -56,6 +90,8 @@ def main():
     front_line, = ax_robot.plot([], [], linewidth=2, color="red")
 
     traj_line, = ax_robot.plot([], [], linestyle="--", linewidth=1)
+    icr_traj_line, = ax_robot.plot([], [], linestyle=":", linewidth=1, label="ICR Trajectory")
+    icr_scatter = ax_robot.scatter([], [], s=10, label="ICR (world)")
 
     body_text = ax_robot.text(0.0, 0.0, "Body", ha="center", va="center")
 
@@ -185,6 +221,16 @@ def main():
         body_text.set_position((x, y))
 
         traj_line.set_data(data["x"][:frame + 1], data["y"][:frame + 1])
+
+        icr_mask_frame = icr_mask[:frame + 1]
+        icr_x_frame = icr_x_world[:frame + 1][icr_mask_frame]
+        icr_y_frame = icr_y_world[:frame + 1][icr_mask_frame]
+        icr_traj_line.set_data(icr_x_frame, icr_y_frame)
+
+        if icr_mask[frame]:
+            icr_scatter.set_offsets(np.array([[icr_x_world[frame], icr_y_world[frame]]]))
+        else:
+            icr_scatter.set_offsets(np.empty((0, 2)))
 
         # 更新四个轮子速度线段
         for name, vec in zip(
