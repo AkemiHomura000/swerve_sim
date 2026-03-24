@@ -11,9 +11,9 @@ def chassis_command(t: float):
     定义一段随时间变化的底盘速度指令
     你可以按需要修改
     """
-    vx = 1.0* math.sin(0.1*t)     # 前进速度
-    vy = 1.0 * math.cos(0.1*t)         # 左移速度
-    wz = 3.0           # 角速度
+    vx = 1.0*math.sin(t)     # 前进速度
+    vy = 1.0         # 左移速度
+    wz = 4.1           # 角速度
     return vx, vy, wz
 
 def plot_icr_world_from_body(result):
