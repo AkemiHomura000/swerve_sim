@@ -10,7 +10,7 @@ def simulate(chassis_command):
     half_length = 0.25    # 前后半轴距
     half_width = 0.25     # 左右半轮距
     dt = 0.05
-    total_time = 6.0
+    total_time = 30.0
 
     # 初始化运动学
     swerve = SwerveKinematics(
